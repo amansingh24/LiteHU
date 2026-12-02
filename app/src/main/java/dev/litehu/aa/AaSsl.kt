@@ -64,9 +64,9 @@ class AaSsl(identity: CertStore.Identity) {
                 HandshakeStatus.NEED_TASK -> {
                     while (true) (engine.delegatedTask ?: break).run()
                 }
-                HandshakeStatus.NEED_UNWRAP, HandshakeStatus.NEED_UNWRAP_AGAIN -> {
+                HandshakeStatus.NEED_UNWRAP -> {
                     flush()
-                    if (!inBuf.hasRemaining() && engine.handshakeStatus == HandshakeStatus.NEED_UNWRAP) {
+                    if (!inBuf.hasRemaining()) {
                         inBuf = ByteBuffer.wrap(receive())
                     }
                     appIn.clear()
