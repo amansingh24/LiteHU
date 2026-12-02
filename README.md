@@ -3,7 +3,7 @@
 A lightweight **wireless Android Auto receiver** for Android head units. It's built for slow
 CPUs and low memory, and puts responsiveness first.
 
-**Download:** [LiteHU.apk (latest release)](../../releases/latest/download/LiteHU.apk). Open
+**Download:** type **is.gd/litehu** into the head unit's browser, or use [LiteHU.apk (latest release)](../../releases/latest/download/LiteHU.apk).
 that link in the head unit's browser and install it.
 
 > Unofficial and not affiliated with Google. Android Auto is a trademark of Google LLC.
