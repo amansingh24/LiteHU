@@ -1,0 +1,80 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Bundle head unit certificate (from repository secrets, if set)
+        env:
+          AA_CERT: ${{ secrets.AA_CERT }}
+          AA_KEY: ${{ secrets.AA_KEY }}
+        run: |
+          if [ -n "$AA_CERT" ] && [ -n "$AA_KEY" ]; then
+            mkdir -p app/src/main/assets/aa
+            printf '%s\n' "$AA_CERT" > app/src/main/assets/aa/headunit.crt
+            printf '%s\n' "$AA_KEY" > app/src/main/assets/aa/headunit.key
+            echo "Certificate bundled into the APK."
+          else
+            echo "::warning::AA_CERT / AA_KEY secrets not set - the app will ask you to import the certificate."
+          fi
+
+      - name: Set up release signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "SIGNING_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No signing key secret - APK is signed with a throwaway debug key."
+          fi
+
+      - name: Build release APK
+        env:
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: litehu
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('0.0.{0}-dev', github.run_number) }}
+        run: gradle :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Rename APK
+        run: |
+          mkdir -p out
+          cp app/build/outputs/apk/release/app-release.apk out/LiteHU.apk
+          ls -l out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LiteHU-apk
+          path: out/LiteHU.apk
+
+      - name: Publish GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" out/LiteHU.apk \
+            --title "LiteHU ${{ github.ref_name }}" \
+            --notes "Download **LiteHU.apk** below and open it on the head unit to install."
