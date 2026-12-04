@@ -46,6 +46,7 @@ class MainActivity : Activity() {
     private lateinit var rhd: CheckBox
     private lateinit var mic: CheckBox
     private lateinit var autoOpen: CheckBox
+    private lateinit var keepFront: CheckBox
     private lateinit var autoHotspot: CheckBox
     private lateinit var ssid: EditText
     private lateinit var pass: EditText
@@ -58,7 +59,10 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
-        setContentView(buildUi())
+        val ui = buildUi()
+        setContentView(ui)
+        ui.isFocusableInTouchMode = true
+        ui.requestFocus()
         requestPermissionsIfNeeded()
         HuService.start(this)
     }
@@ -113,6 +117,7 @@ class MainActivity : Activity() {
         rhd = check("Right-hand drive", prefs.rightHandDrive).also { col.addView(it) }
         mic = check("Use head unit microphone (Assistant, calls)", prefs.micEnabled).also { col.addView(it) }
         autoOpen = check("Open Android Auto automatically when a phone connects", prefs.autoOpen).also { col.addView(it) }
+        keepFront = check("Keep LiteHU in front (win the screen back if the built-in Android Auto opens over it)", prefs.keepFront).also { col.addView(it) }
         btAddr = edit(prefs.btAddress, "optional, e.g. 00:11:22:33:44:55")
         col.addView(labeled("Head unit Bluetooth MAC", btAddr))
 
@@ -173,6 +178,7 @@ class MainActivity : Activity() {
         prefs.rightHandDrive = rhd.isChecked
         prefs.micEnabled = mic.isChecked
         prefs.autoOpen = autoOpen.isChecked
+        prefs.keepFront = keepFront.isChecked
         prefs.btAddress = btAddr.text.toString().trim()
         val wifiChanged = prefs.autoHotspot != autoHotspot.isChecked ||
                 prefs.manualSsid != ssid.text.toString() || prefs.manualPass != pass.text.toString() ||

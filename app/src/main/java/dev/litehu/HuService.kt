@@ -39,6 +39,7 @@ class HuService : Service(), AaSession.Listener {
         private const val NOTIF_ID = 1
         private const val TRIGGER_INTERVAL_MS = 15_000L
 
+        @Volatile var projectionVisible = false
         @Volatile var instance: HuService? = null; private set
         /** UI callbacks (main thread): status changed, projection should close. */
         @Volatile var uiListener: (() -> Unit)? = null
@@ -177,6 +178,8 @@ class HuService : Service(), AaSession.Listener {
             setStatus("Connected: ${session.phoneName}")
             setupMediaSession()
             if (prefs.autoOpen) openProjection()
+            main.removeCallbacks(reclaim)
+            main.postDelayed(reclaim, 1200)
         }
     }
 
@@ -188,6 +191,7 @@ class HuService : Service(), AaSession.Listener {
         main.post {
             if (this.session === session) {
                 this.session = null
+                main.removeCallbacks(reclaim)
                 releaseWifiLock()
                 releaseMediaSession()
                 projectionListener?.invoke()
@@ -195,6 +199,13 @@ class HuService : Service(), AaSession.Listener {
                 // Reconnect quickly if the phone is still around.
                 main.postDelayed({ if (this.session == null) bt.triggerPhones() }, 1500)
             }
+        }
+    }
+
+    private val reclaim = object : Runnable {
+        override fun run() {
+            if (session != null && prefs.keepFront && !projectionVisible) openProjection()
+            main.postDelayed(this, 1200)
         }
     }
 

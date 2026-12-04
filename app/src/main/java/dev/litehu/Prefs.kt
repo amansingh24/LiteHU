@@ -56,6 +56,10 @@ class Prefs(context: Context) {
         get() = p.getString("lastPhone", "") ?: ""
         set(v) = p.edit().putString("lastPhone", v).apply()
 
+    var keepFront: Boolean
+        get() = p.getBoolean("keepFront", true)
+        set(v) = p.edit().putBoolean("keepFront", v).apply()
+
     var autoOpen: Boolean
         get() = p.getBoolean("autoOpen", true)
         set(v) = p.edit().putBoolean("autoOpen", v).apply()

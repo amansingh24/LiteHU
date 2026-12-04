@@ -115,11 +115,13 @@ class ProjectionActivity : Activity(), SurfaceHolder.Callback {
     override fun onResume() {
         super.onResume()
         hideSystemBars()
+        HuService.projectionVisible = true
         session?.setProjectionVisible(true)
     }
 
     override fun onPause() {
         super.onPause()
+        HuService.projectionVisible = false
         session?.setProjectionVisible(false)
     }
 
