@@ -41,8 +41,10 @@ class DirectWifi(
 
     fun start() {
         if (worker != null) return
-        worker = Thread({ loop() }, "direct-wifi").also { it.start() }
         L.i("direct: looking for the phone's head unit server on port $PHONE_PORT")
+        val t = Thread({ loop() }, "direct-wifi")
+        worker = t // before start(): the loop stops as soon as it isn't the current worker
+        t.start()
     }
 
     fun stop() {
