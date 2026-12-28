@@ -30,6 +30,16 @@ class Prefs(context: Context) {
         get() = p.getBoolean("autoHotspot", true)
         set(v) = p.edit().putBoolean("autoHotspot", v).apply()
 
+    /** true = connect to the phone's head unit server over Wi-Fi and leave Bluetooth alone. */
+    var directWifi: Boolean
+        get() = p.getBoolean("directWifi", false)
+        set(v) = p.edit().putBoolean("directWifi", v).apply()
+
+    /** Optional fixed phone IP for [directWifi]; blank = search. */
+    var phoneIp: String
+        get() = p.getString("phoneIp", "") ?: ""
+        set(v) = p.edit().putString("phoneIp", v).apply()
+
     var manualSsid: String
         get() = p.getString("ssid", "") ?: ""
         set(v) = p.edit().putString("ssid", v).apply()

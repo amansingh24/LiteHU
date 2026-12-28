@@ -45,6 +45,16 @@ IP. It then joins the hotspot and opens TCP port 5288.
 3. Pair your phone with the head unit in Android's Bluetooth settings, then tap **Connect now**.
 4. Optional: tap **Allow auto-open** so projection opens by itself when the phone connects.
 
+### Direct Wi-Fi (when a built-in Android Auto app keeps taking over)
+
+Tick **Direct Wi-Fi** under **Wi-Fi** and save. LiteHU then leaves Bluetooth alone and connects to
+the phone's own head unit server on port 5277:
+
+1. On the phone, open Android Auto settings and tap the version repeatedly to unlock developer
+   settings. Turn off wireless Android Auto.
+2. Put both on the same Wi-Fi: the phone on the head unit's hotspot, or the head unit on the phone's.
+3. On the phone, choose **Start head unit server** from the Android Auto settings menu.
+
 If something fails, tap **Copy log** or **Share log**.
 
 ### Certificate

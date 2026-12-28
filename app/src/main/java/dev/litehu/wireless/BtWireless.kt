@@ -125,7 +125,7 @@ class BtWireless(
                         })
                         L.i("bt: sent Wi-Fi details for '${info.ssid}'")
                     }
-                    WIFI_START_RESPONSE -> L.i("bt: phone accepted start request ${ProtoMsg.parse(body)}")
+                    WIFI_START_RESPONSE -> L.i("bt: phone answered the start request ${ProtoMsg.parse(body)} (field 3 is its status, 0 = OK)")
                     WIFI_CONNECT_STATUS -> {
                         val status = ProtoMsg.parse(body).int(1)
                         L.i("bt: phone Wi-Fi connect status $status")

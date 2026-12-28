@@ -23,6 +23,7 @@ import dev.litehu.aa.VideoSpec
 import dev.litehu.ui.MainActivity
 import dev.litehu.ui.ProjectionActivity
 import dev.litehu.wireless.BtWireless
+import dev.litehu.wireless.DirectWifi
 import dev.litehu.wireless.Hotspot
 import java.net.InetSocketAddress
 import java.net.ServerSocket
@@ -54,6 +55,7 @@ class HuService : Service(), AaSession.Listener {
     lateinit var prefs: Prefs; private set
     lateinit var hotspot: Hotspot; private set
     lateinit var bt: BtWireless; private set
+    lateinit var direct: DirectWifi; private set
     @Volatile var session: AaSession? = null; private set
     @Volatile var identity: CertStore.Identity? = null; private set
     @Volatile var status: String = "Starting"; private set
@@ -67,7 +69,7 @@ class HuService : Service(), AaSession.Listener {
     private val triggerLoop = object : Runnable {
         override fun run() {
             if (!running) return
-            if (session == null) bt.triggerPhones()
+            if (session == null) connectNow()
             main.postDelayed(this, TRIGGER_INTERVAL_MS)
         }
     }
@@ -85,9 +87,10 @@ class HuService : Service(), AaSession.Listener {
         hotspot = Hotspot(this, prefs)
         bt = BtWireless(this, prefs, hotspot, PORT) { session != null }
 
-        hotspot.start()
+        direct = DirectWifi(this, prefs, { session != null }, { notifyUi() }, { onIncoming(it) })
+
+        startWireless()
         startTcpServer()
-        bt.start()
         main.postDelayed(triggerLoop, 500)
         setStatus("Waiting for phone")
     }
@@ -100,6 +103,7 @@ class HuService : Service(), AaSession.Listener {
         main.removeCallbacksAndMessages(null)
         session?.close("service stopped")
         runCatching { serverSocket?.close() }
+        direct.stop()
         bt.stop()
         hotspot.stop()
         releaseMediaSession()
@@ -118,13 +122,29 @@ class HuService : Service(), AaSession.Listener {
         notifyUi()
     }
 
-    /** Re-applies hotspot settings after they change in the UI. */
-    fun restartWireless() {
-        hotspot.restart()
-        bt.triggerPhones()
+    /** Direct mode leaves Bluetooth and the hotspot alone: it uses whatever Wi-Fi link is already up. */
+    private fun startWireless() {
+        if (prefs.directWifi) {
+            direct.start()
+        } else {
+            hotspot.start()
+            bt.start()
+        }
     }
 
-    fun connectNow() = bt.triggerPhones()
+    /** Re-applies Wi-Fi settings after they change in the UI. */
+    fun restartWireless() {
+        direct.stop()
+        hotspot.stop()
+        if (prefs.directWifi) bt.stop()
+        startWireless()
+        connectNow()
+    }
+
+    /** Prompts paired phones over Bluetooth. Direct mode searches by itself, so there's nothing to do. */
+    fun connectNow() {
+        if (!prefs.directWifi) bt.triggerPhones()
+    }
 
     // ---------------------------------------------------------------------------------------
 
@@ -151,6 +171,7 @@ class HuService : Service(), AaSession.Listener {
         }, "tcp-server").start()
     }
 
+    @Synchronized
     private fun onIncoming(sock: java.net.Socket) {
         L.i("tcp: connection from ${sock.inetAddress.hostAddress}")
         val id = identity
@@ -197,7 +218,7 @@ class HuService : Service(), AaSession.Listener {
                 projectionListener?.invoke()
                 setStatus("Disconnected ($reason). Waiting for phone")
                 // Reconnect quickly if the phone is still around.
-                main.postDelayed({ if (this.session == null) bt.triggerPhones() }, 1500)
+                main.postDelayed({ if (this.session == null) connectNow() }, 1500)
             }
         }
     }

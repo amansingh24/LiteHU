@@ -49,6 +49,10 @@ class MainActivity : Activity() {
     private lateinit var autoOpen: CheckBox
     private lateinit var keepFront: CheckBox
     private lateinit var autoHotspot: CheckBox
+    private lateinit var directWifi: CheckBox
+    private lateinit var phoneIp: EditText
+    private lateinit var directBox: LinearLayout
+    private lateinit var btWifiBox: LinearLayout
     private lateinit var ssid: EditText
     private lateinit var pass: EditText
     private lateinit var bssid: EditText
@@ -94,7 +98,8 @@ class MainActivity : Activity() {
 
         col.addView(buttonRow(
             "Open Android Auto" to { HuService.instance?.openProjection() ?: toast("Not connected") },
-            "Connect now" to { HuService.instance?.connectNow(); toast("Prompting paired phones") },
+            "Connect now" to { HuService.instance?.connectNow()
+                toast(if (prefs.directWifi) "Searching: start the head unit server on the phone" else "Prompting paired phones") },
             "Import certificate" to { pickCertificate() },
         ))
         col.addView(buttonRow(
@@ -128,13 +133,27 @@ class MainActivity : Activity() {
         col.addView(labeled("Head unit Bluetooth MAC", btAddr))
 
         col.addView(header("Wi-Fi"))
-        autoHotspot = check("Create hotspot automatically (recommended)", prefs.autoHotspot).also { col.addView(it) }
+        directWifi = check("Direct Wi-Fi (no Bluetooth: use this if a built-in Android Auto app keeps taking over)", prefs.directWifi).also { col.addView(it) }
+        directBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        directBox.addView(text("1. Put the phone and this unit on the same Wi-Fi: join this unit's hotspot, or join the phone's hotspot from here.\n" +
+            "2. On the phone, open Android Auto settings, then the three-dot menu > Start head unit server.", 13f))
+        phoneIp = edit(prefs.phoneIp, "optional, detected"); directBox.addView(labeled("Phone IP", phoneIp))
+        col.addView(directBox)
+        btWifiBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(btWifiBox)
+        val showWifi = { on: Boolean ->
+            directBox.visibility = if (on) View.VISIBLE else View.GONE
+            btWifiBox.visibility = if (on) View.GONE else View.VISIBLE
+        }
+        directWifi.setOnCheckedChangeListener { _, c -> showWifi(c) }
+        showWifi(prefs.directWifi)
+        autoHotspot = check("Create hotspot automatically (recommended)", prefs.autoHotspot).also { btWifiBox.addView(it) }
         manualBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         ssid = edit(prefs.manualSsid, "hotspot name"); manualBox.addView(labeled("SSID", ssid))
         pass = edit(prefs.manualPass, "hotspot password"); manualBox.addView(labeled("Password", pass))
         bssid = edit(prefs.manualBssid, "optional"); manualBox.addView(labeled("BSSID", bssid))
         ip = edit(prefs.manualIp, "optional, detected"); manualBox.addView(labeled("Head unit IP", ip))
-        col.addView(manualBox)
+        btWifiBox.addView(manualBox)
         autoHotspot.setOnCheckedChangeListener { _, c -> manualBox.visibility = if (c) View.GONE else View.VISIBLE }
         manualBox.visibility = if (prefs.autoHotspot) View.GONE else View.VISIBLE
 
@@ -160,6 +179,10 @@ class MainActivity : Activity() {
             sb.append(svc.status).append('\n')
             val id = svc.identity
             sb.append(if (id != null) "Certificate: ${id.source}" else "Certificate: MISSING - tap Import certificate").append('\n')
+            if (prefs.directWifi) {
+                status.text = sb.append("Direct Wi-Fi: ").append(svc.direct.status)
+                return
+            }
             sb.append("Bluetooth: ").append(svc.bt.lastError ?: if (svc.bt.available) "ready" else "unavailable").append('\n')
             val h = svc.hotspot.info
             sb.append("Wi-Fi: ").append(
@@ -186,9 +209,12 @@ class MainActivity : Activity() {
         prefs.autoOpen = autoOpen.isChecked
         prefs.keepFront = keepFront.isChecked
         prefs.btAddress = btAddr.text.toString().trim()
-        val wifiChanged = prefs.autoHotspot != autoHotspot.isChecked ||
+        val wifiChanged = prefs.directWifi != directWifi.isChecked || prefs.phoneIp != phoneIp.text.toString().trim() ||
+                prefs.autoHotspot != autoHotspot.isChecked ||
                 prefs.manualSsid != ssid.text.toString() || prefs.manualPass != pass.text.toString() ||
                 prefs.manualBssid != bssid.text.toString() || prefs.manualIp != ip.text.toString()
+        prefs.directWifi = directWifi.isChecked
+        prefs.phoneIp = phoneIp.text.toString().trim()
         prefs.autoHotspot = autoHotspot.isChecked
         prefs.manualSsid = ssid.text.toString().trim()
         prefs.manualPass = pass.text.toString()
