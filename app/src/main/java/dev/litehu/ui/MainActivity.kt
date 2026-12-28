@@ -2,6 +2,7 @@ package dev.litehu.ui
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -100,6 +101,11 @@ class MainActivity : Activity() {
             "Grant permissions" to { requestPermissionsIfNeeded(force = true) },
             "Allow auto-open" to { openOverlaySettings() },
             "Bluetooth settings" to { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) },
+        ))
+        col.addView(buttonRow(
+            "Force stop an app" to { pickAppToStop() },
+            "Manage apps" to { openAppList() },
+            "Hotspot settings" to { openHotspotSettings() },
         ))
 
         col.addView(header("Video"))
@@ -287,6 +293,51 @@ class MainActivity : Activity() {
         orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
         addView(text(label, 15f), LinearLayout.LayoutParams((180 * dp).toInt(), WRAP_CONTENT))
         addView(v, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+    }
+
+    // ---- system pages that some head units hide from their own settings ----
+
+    /** Lists the installed apps; tapping one opens its App info page, which has the Force stop button. */
+    private fun pickAppToStop() {
+        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val apps = packageManager.queryIntentActivities(launcher, 0)
+            .map { it.loadLabel(packageManager).toString() to it.activityInfo.packageName }
+            .filter { it.second != packageName }
+            .distinctBy { it.second }
+            .sortedBy { it.first.lowercase() }
+        if (apps.isEmpty()) { openAppList(); return }
+        AlertDialog.Builder(this)
+            .setTitle("Pick an app, then tap Force stop")
+            .setItems(apps.map { "${it.first}  (${it.second})" }.toTypedArray()) { _, i ->
+                openFirst("app info", Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", apps[i].second, null)))
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun openAppList() = openFirst("app list",
+        Intent(Settings.ACTION_MANAGE_ALL_APPLICATIONS_SETTINGS),
+        Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS),
+        Intent(Settings.ACTION_APPLICATION_SETTINGS))
+
+    private fun openHotspotSettings() = openFirst("hotspot settings",
+        Intent("android.settings.TETHER_SETTINGS"),
+        Intent().setClassName("com.android.settings", "com.android.settings.Settings\$TetherSettingsActivity"),
+        Intent().setClassName("com.android.settings", "com.android.settings.TetherSettings"),
+        Intent(Settings.ACTION_WIRELESS_SETTINGS))
+
+    /** Opens the first of these pages that this head unit has. */
+    private fun openFirst(what: String, vararg intents: Intent) {
+        for (i in intents) {
+            try {
+                startActivity(i)
+                return
+            } catch (e: Exception) { // not there, or not open to other apps
+                L.w("$what: ${i.action ?: i.component?.className} unavailable (${e.javaClass.simpleName})")
+            }
+        }
+        toast("This head unit has no $what page that apps can open")
     }
 
     private fun buttonRow(vararg items: Pair<String, () -> Unit>) = LinearLayout(this).apply {
